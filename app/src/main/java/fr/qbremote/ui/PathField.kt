@@ -48,6 +48,9 @@ private fun isAbsolute(p: String) = p.startsWith("/") || p.startsWith("\\\\") ||
 
 private fun lastSegment(p: String) = PathHistory.normalize(p).substringAfterLast('/').substringAfterLast('\\')
 
+/** Shortens a long path from the start, keeping its end visible. */
+private fun keepEnd(p: String, max: Int = 42) = if (p.length <= max) p else "…" + p.takeLast(max - 1)
+
 private fun withSeparator(p: String): String {
     if (p.endsWith("/") || p.endsWith("\\")) return p
     return p + if (p.contains('\\') && !p.contains('/')) "\\" else "/"
@@ -184,8 +187,8 @@ private fun SuggestionRow(icon: ImageVector, title: String, subtitle: String?, o
         Column(Modifier.weight(1f)) {
             Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrEmpty()) Text(
-                subtitle, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                keepEnd(subtitle), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
             )
         }
     }
@@ -198,10 +201,14 @@ private fun HistoryRow(e: PathEntry, onClick: () -> Unit, onTogglePin: () -> Uni
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Outlined.History, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            e.path, Modifier.weight(1f).padding(start = 12.dp),
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
+        // Folder name first, then the whole path cut at the start, so the end always shows.
+        Column(Modifier.weight(1f).padding(start = 12.dp, top = 6.dp, bottom = 6.dp)) {
+            Text(lastSegment(e.path).ifEmpty { e.path }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                keepEnd(e.path), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+            )
+        }
         Text("${e.count}×", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         IconButton(onClick = onTogglePin) {
             if (e.pinned) Icon(Icons.Filled.PushPin, "Désépingler", tint = MaterialTheme.colorScheme.primary)

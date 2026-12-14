@@ -10,16 +10,24 @@ class ServerStore(ctx: Context) {
 
     fun load(): List<Server> {
         val arr = JSONArray(prefs.getString("list", "[]"))
-        return (0 until arr.length()).map {
+        var migrate = false
+        val list = (0 until arr.length()).map {
             val o = arr.getJSONObject(it)
+            // Version 1.0 kept the password in clear text: read it once, then save it encrypted.
+            if (o.has("password")) migrate = true
             Server(
                 id = o.getString("id"),
                 name = o.optString("name"),
                 url = o.optString("url"),
                 username = o.optString("username"),
-                password = o.optString("password"),
+                password = if (o.has("password")) o.optString("password") else Secrets.decrypt(o.optString("pwEnc")),
+                trustAllCerts = o.optBoolean("trustAll"),
+                basicUser = o.optString("basicUser"),
+                basicPassword = Secrets.decrypt(o.optString("basicPwEnc")),
             )
         }
+        if (migrate) save(list)
+        return list
     }
 
     fun save(list: List<Server>) {
@@ -28,7 +36,9 @@ class ServerStore(ctx: Context) {
             arr.put(
                 JSONObject()
                     .put("id", it.id).put("name", it.name).put("url", it.url)
-                    .put("username", it.username).put("password", it.password)
+                    .put("username", it.username).put("pwEnc", Secrets.encrypt(it.password))
+                    .put("trustAll", it.trustAllCerts)
+                    .put("basicUser", it.basicUser).put("basicPwEnc", Secrets.encrypt(it.basicPassword))
             )
         }
         prefs.edit().putString("list", arr.toString()).apply()
@@ -37,6 +47,23 @@ class ServerStore(ctx: Context) {
     var activeId: String?
         get() = prefs.getString("active", null)
         set(v) = prefs.edit().putString("active", v).apply()
+}
+
+/** Small app settings. */
+class AppPrefs(ctx: Context) {
+    private val prefs = ctx.getSharedPreferences("app", Context.MODE_PRIVATE)
+
+    var sort: Int
+        get() = prefs.getInt("sort", 0)
+        set(v) = prefs.edit().putInt("sort", v).apply()
+
+    var sortDescending: Boolean
+        get() = prefs.getBoolean("sortDesc", true)
+        set(v) = prefs.edit().putBoolean("sortDesc", v).apply()
+
+    var notifyDone: Boolean
+        get() = prefs.getBoolean("notifyDone", true)
+        set(v) = prefs.edit().putBoolean("notifyDone", v).apply()
 }
 
 /**

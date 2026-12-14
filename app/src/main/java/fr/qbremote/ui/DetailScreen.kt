@@ -1,6 +1,8 @@
 package fr.qbremote.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,17 +12,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DriveFileMove
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -28,7 +35,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
@@ -42,11 +49,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.qbremote.data.Peer
@@ -54,16 +64,21 @@ import fr.qbremote.data.Torrent
 import fr.qbremote.data.TorrentFile
 import fr.qbremote.data.Tracker
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val tabs = listOf("Infos", "Fichiers", "Trackers", "Pairs")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DetailScreen(vm: AppViewModel, hash: String) {
+fun DetailScreen(vm: AppViewModel, hash: String, pickFiles: Boolean) {
     val t = vm.torrents.find { it.hash == hash }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    var showMove by remember { mutableStateOf(false) }
-    var showDelete by remember { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableIntStateOf(if (pickFiles) 1 else 0) }
+    var dialog by remember { mutableStateOf<String?>(null) }
+    var menu by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
+    // Right after an add, the torrent can take a few seconds to show up.
+    var waited by remember { mutableStateOf(false) }
+    LaunchedEffect(hash) { delay(8000); waited = true }
 
     Scaffold(
         topBar = {
@@ -72,12 +87,45 @@ fun DetailScreen(vm: AppViewModel, hash: String) {
                 navigationIcon = {
                     IconButton(onClick = { vm.screen = Screen.Torrents }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") }
                 },
+                actions = {
+                    if (t != null) Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Plus d'actions") }
+                        val h = listOf(t.hash)
+                        DropdownMenu(menu, { menu = false }) {
+                            DropdownMenuItem({ Text("Renommer") }, { menu = false; dialog = "rename" })
+                            DropdownMenuItem({ Text("Catégorie") }, { menu = false; dialog = "category" })
+                            DropdownMenuItem({ Text("Tags") }, { menu = false; dialog = "tags" })
+                            DropdownMenuItem({ Text("Limites de vitesse et ratio") }, { menu = false; dialog = "limits" })
+                            HorizontalDivider()
+                            CheckItem("Forcer le démarrage", t.forceStart) { menu = false; vm.setForceStart(h, !t.forceStart) }
+                            CheckItem("Téléchargement séquentiel", t.sequential) { menu = false; vm.toggleSequential(h) }
+                            CheckItem("Premières et dernières pièces d'abord", t.firstLastPiece) { menu = false; vm.toggleFirstLast(h) }
+                            HorizontalDivider()
+                            DropdownMenuItem({ Text("Revérifier les fichiers") }, { menu = false; vm.recheck(h) })
+                            DropdownMenuItem({ Text("Réannoncer aux trackers") }, { menu = false; vm.reannounce(h) })
+                            HorizontalDivider()
+                            DropdownMenuItem({ Text("Monter en tête de file") }, { menu = false; vm.queue(h, "topPrio") })
+                            DropdownMenuItem({ Text("Monter d'un cran") }, { menu = false; vm.queue(h, "increasePrio") })
+                            DropdownMenuItem({ Text("Descendre d'un cran") }, { menu = false; vm.queue(h, "decreasePrio") })
+                            DropdownMenuItem({ Text("Descendre en bas de file") }, { menu = false; vm.queue(h, "bottomPrio") })
+                            HorizontalDivider()
+                            DropdownMenuItem({ Text("Copier le lien magnet") }, {
+                                menu = false
+                                clipboard.setText(AnnotatedString(t.magnetUri))
+                                vm.message("Lien magnet copié")
+                            })
+                        }
+                    }
+                },
             )
         },
         snackbarHost = { SnackbarHost(vm.snackbar) },
     ) { pad ->
         if (t == null) {
-            Column(Modifier.padding(pad)) { CenterMessage("Ce torrent n'est plus sur le serveur", null, "Retour à la liste") { vm.screen = Screen.Torrents } }
+            Column(Modifier.padding(pad)) {
+                if (!waited) CenterMessage("Chargement du torrent…", null, null, null)
+                else CenterMessage("Ce torrent n'est plus sur le serveur", null, "Retour à la liste") { vm.screen = Screen.Torrents }
+            }
             return@Scaffold
         }
         Column(Modifier.padding(pad).fillMaxSize()) {
@@ -87,7 +135,7 @@ fun DetailScreen(vm: AppViewModel, hash: String) {
                     color = progressColor(t), drawStopIndicator = {},
                 )
                 Text(
-                    "${stateLabel(t)} · ${fmtPercent(t.progress)}",
+                    "${stateLabel(t)} · ${fmtPercent(t.progress)}" + if (t.forceStart) " · forcé" else "",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
                 )
@@ -101,25 +149,23 @@ fun DetailScreen(vm: AppViewModel, hash: String) {
                     Stat("Ratio", fmtRatio(t.ratio), Modifier.weight(1f))
                 }
             }
-            PrimaryTabRow(selectedTabIndex = tab, modifier = Modifier.padding(top = 8.dp)) {
+            if (pickFiles && t.isPaused && !t.isComplete) {
+                Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Text(
+                        "Décoche les fichiers à ignorer, puis appuie sur Reprendre pour lancer le téléchargement.",
+                        Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer, style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            PrimaryScrollableTabRow(selectedTabIndex = tab, modifier = Modifier.padding(top = 8.dp), edgePadding = 8.dp) {
                 tabs.forEachIndexed { i, label -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(label) }) }
             }
             Column(Modifier.weight(1f)) {
                 when (tab) {
                     0 -> InfoTab(t)
-                    1 -> Polled(vm, hash, { vm.files(it) }) { files: List<TorrentFile> ->
-                        items(files) { f ->
-                            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                                Text(f.name, style = MaterialTheme.typography.bodyMedium)
-                                Text(
-                                    "${fmtBytes(f.size)} · ${fmtPercent(f.progress)}" + if (f.priority == 0) " · ignoré" else "",
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                        }
-                    }
-                    2 -> Polled(vm, hash, { vm.trackers(it) }) { trackers: List<Tracker> ->
+                    1 -> FilesTab(vm, t.hash)
+                    2 -> Polled(hash, { h -> vm.call { it.trackers(h) } }) { trackers: List<Tracker> ->
                         items(trackers) { tr ->
                             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                                 Text(tr.url, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -132,7 +178,7 @@ fun DetailScreen(vm: AppViewModel, hash: String) {
                             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         }
                     }
-                    else -> Polled(vm, hash, { vm.peers(it) }) { peers: List<Peer> ->
+                    else -> Polled(hash, { h -> vm.call { it.peers(h) } }) { peers: List<Peer> ->
                         items(peers) { p ->
                             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                                 Column(Modifier.weight(1f)) {
@@ -157,22 +203,36 @@ fun DetailScreen(vm: AppViewModel, hash: String) {
                     Icon(if (t.isPaused) Icons.Default.PlayArrow else Icons.Default.Pause, null, Modifier.size(18.dp))
                     Text(if (t.isPaused) "Reprendre" else "Pause", Modifier.padding(start = 6.dp))
                 }
-                OutlinedButton(onClick = { showMove = true }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = { dialog = "move" }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Outlined.DriveFileMove, null, Modifier.size(18.dp))
-                    Text("Déplacer", Modifier.padding(start = 6.dp))
+                    Text("Emplacement", Modifier.padding(start = 6.dp), maxLines = 1)
                 }
-                IconButton(onClick = { showDelete = true }) {
+                IconButton(onClick = { dialog = "delete" }) {
                     Icon(Icons.Outlined.Delete, "Supprimer", tint = MaterialTheme.colorScheme.error)
                 }
             }
         }
 
-        if (showMove) MoveDialog(vm, t) { showMove = false }
-        if (showDelete) DeleteDialog(t, onDismiss = { showDelete = false }) { withFiles ->
-            showDelete = false
-            vm.delete(t, withFiles)
+        val h = listOf(t.hash)
+        when (dialog) {
+            "move" -> MoveDialog(vm, h, t.savePath) { dialog = null }
+            "delete" -> DeleteDialog("Supprimer « ${t.name} » ?", onDismiss = { dialog = null }) { withFiles ->
+                dialog = null; vm.delete(h, withFiles)
+            }
+            "rename" -> RenameDialog(t, { dialog = null }) { vm.rename(t, it) }
+            "category" -> CategoryDialog(vm, h, t.category) { dialog = null }
+            "tags" -> TagsDialog(vm, listOf(t)) { dialog = null }
+            "limits" -> TorrentLimitsDialog(vm, listOf(t)) { dialog = null }
         }
     }
+}
+
+@Composable
+private fun CheckItem(label: String, checked: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(label) }, onClick = onClick,
+        trailingIcon = { if (checked) Icon(Icons.Default.Check, "Activé") },
+    )
 }
 
 @Composable
@@ -188,12 +248,22 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
 @Composable
 private fun InfoTab(t: Torrent) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        InfoLine("Dossier", t.savePath)
+        InfoLine("Emplacement", t.savePath)
         InfoLine("Taille", fmtBytes(t.size))
         InfoLine("Téléchargé", fmtBytes(t.downloaded))
-        if (!t.isComplete && !t.isPaused) InfoLine("Temps restant", fmtEta(t.eta))
+        InfoLine("Envoyé", fmtBytes(t.uploaded))
+        if (t.isDownloading) InfoLine("Temps restant", fmtEta(t.eta))
         InfoLine("Catégorie", t.category.ifBlank { "Aucune" })
+        InfoLine("Tags", t.tags.joinToString(", ").ifBlank { "Aucun" })
+        InfoLine("Limites", "↓ ${if (t.dlLimit > 0) fmtSpeed(t.dlLimit) else "∞"}   ↑ ${if (t.upLimit > 0) fmtSpeed(t.upLimit) else "∞"}")
+        InfoLine(
+            "Ratio max",
+            when { t.ratioLimit <= -2.0 -> "Réglage du serveur"; t.ratioLimit < 0 -> "Pas de limite"; else -> fmtRatio(t.ratioLimit) },
+        )
+        if (t.queuePosition > 0) InfoLine("Place dans la file", t.queuePosition.toString())
         InfoLine("Ajouté le", fmtDate(t.addedOn))
+        if (t.completionOn > 0) InfoLine("Terminé le", fmtDate(t.completionOn))
+        InfoLine("Hash", t.hash)
     }
 }
 
@@ -205,13 +275,102 @@ private fun InfoLine(label: String, value: String) {
     }
 }
 
+private val priorities = listOf(1 to "Normale", 6 to "Haute", 7 to "Maximale")
+
+@Composable
+private fun FilesTab(vm: AppViewModel, hash: String) {
+    var files by remember(hash) { mutableStateOf<List<TorrentFile>?>(null) }
+    var failed by remember(hash) { mutableStateOf<String?>(null) }
+    var version by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(hash, version) {
+        while (true) {
+            try {
+                files = vm.call { it.files(hash) }; failed = null
+            } catch (e: Exception) {
+                failed = e.message
+            }
+            delay(3000)
+        }
+    }
+
+    fun setPriority(indexes: List<Int>, prio: Int) {
+        files = files?.map { if (it.index in indexes) it.copy(priority = prio) else it }
+        scope.launch {
+            try {
+                vm.call { it.setFilePriority(hash, indexes, prio) }
+            } catch (e: Exception) {
+                vm.message(e.message ?: "Modification impossible")
+            }
+            version++
+        }
+    }
+
+    val f = files
+    when {
+        f == null && failed != null -> CenterMessage("Chargement impossible", failed, null, null)
+        f == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        f.isEmpty() -> CenterMessage("Liste des fichiers pas encore connue", "Elle arrive avec les métadonnées du torrent.", null, null)
+        else -> LazyColumn(Modifier.fillMaxSize()) {
+            item {
+                val wanted = f.count { it.priority > 0 }
+                Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "$wanted / ${f.size} fichiers · ${fmtBytes(f.filter { it.priority > 0 }.sumOf { it.size })}",
+                        Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall,
+                    )
+                    TextButton(onClick = { setPriority(f.map { it.index }, 1) }) { Text("Tout") }
+                    TextButton(onClick = { setPriority(f.map { it.index }, 0) }) { Text("Aucun") }
+                }
+                HorizontalDivider()
+            }
+            items(f, key = { it.index }) { file -> FileRow(file) { p -> setPriority(listOf(file.index), p) } }
+        }
+    }
+}
+
+@Composable
+private fun FileRow(f: TorrentFile, onPriority: (Int) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clickable { menu = true }.padding(end = 16.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = f.priority > 0, onCheckedChange = { onPriority(if (it) 1 else 0) })
+        Column(Modifier.weight(1f)) {
+            Text(f.name.substringAfterLast('/'), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val dir = f.name.substringBeforeLast('/', "")
+            val prio = priorities.firstOrNull { it.first == f.priority }?.second?.let { " · priorité $it".lowercase() }.orEmpty()
+            Text(
+                (if (dir.isNotEmpty()) "$dir · " else "") + "${fmtBytes(f.size)} · ${fmtPercent(f.progress)}" +
+                    (if (f.priority == 0) " · ignoré" else if (f.priority != 1) prio else ""),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box {
+            DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem({ Text("Ne pas télécharger") }, { menu = false; onPriority(0) })
+                priorities.forEach { (p, label) ->
+                    DropdownMenuItem(
+                        text = { Text("Priorité $label".replaceFirstChar { it.uppercase() }) },
+                        onClick = { menu = false; onPriority(p) },
+                        trailingIcon = { if (f.priority == p) Icon(Icons.Default.Check, "Actuelle") },
+                    )
+                }
+            }
+        }
+    }
+    HorizontalDivider(Modifier.padding(start = 48.dp))
+}
+
 /** Loads a list for the open tab and refreshes it every 3 seconds. */
 @Composable
 private fun <T> Polled(
-    vm: AppViewModel,
     hash: String,
     load: suspend (String) -> List<T>,
-    content: androidx.compose.foundation.lazy.LazyListScope.(List<T>) -> Unit,
+    content: LazyListScope.(List<T>) -> Unit,
 ) {
     var data by remember(hash) { mutableStateOf<List<T>?>(null) }
     var failed by remember(hash) { mutableStateOf<String?>(null) }
@@ -229,54 +388,8 @@ private fun <T> Polled(
     val d = data
     when {
         d == null && failed != null -> CenterMessage("Chargement impossible", failed, null, null)
-        d == null -> CenterMessage("Chargement…", null, null, null)
+        d == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         d.isEmpty() -> CenterMessage("Rien à afficher pour l'instant", null, null, null)
         else -> LazyColumn(Modifier.fillMaxSize()) { content(d) }
     }
-}
-
-@Composable
-private fun MoveDialog(vm: AppViewModel, t: Torrent, onDismiss: () -> Unit) {
-    var path by remember { mutableStateOf(t.savePath) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Déplacer le torrent") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                PathField(
-                    value = path, onValueChange = { path = it },
-                    history = vm.paths, defaultPath = vm.defaultPath,
-                    onTogglePin = vm::togglePin, onRemove = vm::removePath,
-                    listDirs = vm::listDirs,
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                if (path.isNotBlank()) { vm.move(t, path); onDismiss() }
-            }) { Text("Déplacer") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
-    )
-}
-
-@Composable
-private fun DeleteDialog(t: Torrent, onDismiss: () -> Unit, onConfirm: (Boolean) -> Unit) {
-    var withFiles by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Supprimer « ${t.name} » ?") },
-        text = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = withFiles, onCheckedChange = { withFiles = it })
-                Text("Supprimer aussi les fichiers téléchargés (définitif)")
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(withFiles) }) {
-                Text(if (withFiles) "Supprimer avec les fichiers" else "Retirer le torrent", color = MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
-    )
 }

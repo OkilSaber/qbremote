@@ -1,6 +1,7 @@
 package fr.qbremote.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Visibility
@@ -31,6 +34,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -58,6 +62,10 @@ fun ServersScreen(vm: AppViewModel) {
     var user by remember(editing) { mutableStateOf(editing?.username ?: "admin") }
     var pass by remember(editing) { mutableStateOf(editing?.password ?: "") }
     var showPass by remember { mutableStateOf(false) }
+    var trustAll by remember(editing) { mutableStateOf(editing?.trustAllCerts ?: false) }
+    var basicUser by remember(editing) { mutableStateOf(editing?.basicUser ?: "") }
+    var basicPass by remember(editing) { mutableStateOf(editing?.basicPassword ?: "") }
+    var advanced by remember(editing) { mutableStateOf(editing?.let { it.trustAllCerts || it.basicUser.isNotEmpty() } ?: false) }
     var test by remember(editing) { mutableStateOf<Pair<Boolean, String>?>(null) }
     var testing by remember { mutableStateOf(false) }
     var formError by remember(editing) { mutableStateOf<String?>(null) }
@@ -125,6 +133,39 @@ fun ServersScreen(vm: AppViewModel) {
                 },
             )
 
+            Row(
+                Modifier.fillMaxWidth().clickable { advanced = !advanced }.padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("HTTPS et proxy", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                Icon(if (advanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (advanced) "Masquer" else "Afficher")
+            }
+            if (advanced) {
+                Row(Modifier.fillMaxWidth().clickable { trustAll = !trustAll; test = null }, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text("Accepter un certificat auto-signé")
+                        Text(
+                            "Seulement pour ton propre serveur : la connexion reste chiffrée, mais l'app ne vérifie plus qui répond.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = trustAll, onCheckedChange = { trustAll = it; test = null })
+                }
+                Text(
+                    "Identifiant du proxy (authentification HTTP), si ton reverse proxy en demande un",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    basicUser, { basicUser = it; test = null }, Modifier.fillMaxWidth(), label = { Text("Utilisateur du proxy") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+                )
+                OutlinedTextField(
+                    basicPass, { basicPass = it; test = null }, Modifier.fillMaxWidth(), label = { Text("Mot de passe du proxy") }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                )
+            }
+
             test?.let { (ok, msg) -> Text(msg, color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
             formError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
@@ -134,7 +175,7 @@ fun ServersScreen(vm: AppViewModel) {
                         if (url.isBlank()) { formError = "Indique l'adresse du serveur"; return@OutlinedButton }
                         testing = true
                         scope.launch {
-                            test = try { true to vm.testServer(url, user, pass) } catch (e: Exception) { false to (e.message ?: "Échec") }
+                            test = try { true to vm.testServer(url, user, pass, trustAll, basicUser, basicPass) } catch (e: Exception) { false to (e.message ?: "Échec") }
                             testing = false
                         }
                     },
@@ -148,7 +189,7 @@ fun ServersScreen(vm: AppViewModel) {
                             name.isBlank() -> formError = "Donne un nom au serveur"
                             url.isBlank() -> formError = "Indique l'adresse du serveur"
                             else -> {
-                                vm.saveServer(editing?.id, name, url, user, pass)
+                                vm.saveServer(editing?.id, name, url, user, pass, trustAll, basicUser, basicPass)
                                 editing = null
                                 vm.screen = Screen.Torrents
                             }
