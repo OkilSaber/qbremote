@@ -368,6 +368,25 @@ class QbClient(private val server: Server) {
         mapOf("hash" to hash, "id" to indexes.joinToString("|"), "priority" to priority.toString()),
     )
 
+    /** [oldPath] and [newPath] are relative to the torrent's folder, as torrents/files gives them. */
+    suspend fun renameFile(hash: String, oldPath: String, newPath: String) {
+        val (c, b) = request("torrents/renameFile", "POST", mapOf("hash" to hash, "oldPath" to oldPath, "newPath" to newPath))
+        when {
+            c in 200..299 -> {}
+            c == 409 -> throw QbException("Un fichier porte déjà ce nom, ou le nom n'est pas valide")
+            else -> throw QbException(errorText("torrents/renameFile", c, b))
+        }
+    }
+
+    suspend fun renameFolder(hash: String, oldPath: String, newPath: String) {
+        val (c, b) = request("torrents/renameFolder", "POST", mapOf("hash" to hash, "oldPath" to oldPath, "newPath" to newPath))
+        when {
+            c in 200..299 -> {}
+            c == 409 -> throw QbException("Un dossier porte déjà ce nom, ou le nom n'est pas valide")
+            else -> throw QbException(errorText("torrents/renameFolder", c, b))
+        }
+    }
+
     // ---- global speed ----
 
     suspend fun toggleAltSpeed() = action("transfer/toggleSpeedLimitsMode", emptyMap())

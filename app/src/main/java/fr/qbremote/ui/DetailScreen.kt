@@ -92,7 +92,8 @@ fun DetailScreen(vm: AppViewModel, hash: String, pickFiles: Boolean) {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Plus d'actions") }
                         val h = listOf(t.hash)
                         DropdownMenu(menu, { menu = false }) {
-                            DropdownMenuItem({ Text("Renommer") }, { menu = false; dialog = "rename" })
+                            DropdownMenuItem({ Text("Changer l'emplacement") }, { menu = false; dialog = "move" })
+                            DropdownMenuItem({ Text("Renommer le torrent") }, { menu = false; dialog = "rename" })
                             DropdownMenuItem({ Text("Catégorie") }, { menu = false; dialog = "category" })
                             DropdownMenuItem({ Text("Tags") }, { menu = false; dialog = "tags" })
                             DropdownMenuItem({ Text("Limites de vitesse et ratio") }, { menu = false; dialog = "limits" })
@@ -163,7 +164,7 @@ fun DetailScreen(vm: AppViewModel, hash: String, pickFiles: Boolean) {
             }
             Column(Modifier.weight(1f)) {
                 when (tab) {
-                    0 -> InfoTab(t)
+                    0 -> InfoTab(t, onMove = { dialog = "move" })
                     1 -> FilesTab(vm, t.hash)
                     2 -> Polled(hash, { h -> vm.call { it.trackers(h) } }) { trackers: List<Tracker> ->
                         items(trackers) { tr ->
@@ -246,9 +247,14 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
 }
 
 @Composable
-private fun InfoTab(t: Torrent) {
+private fun InfoTab(t: Torrent, onMove: () -> Unit) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        InfoLine("Emplacement", t.savePath)
+        // Tap the folder to move the torrent.
+        Row(Modifier.fillMaxWidth().clickable(onClick = onMove), verticalAlignment = Alignment.CenterVertically) {
+            Text("Emplacement", Modifier.weight(0.4f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t.savePath, Modifier.weight(0.6f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            Icon(Icons.Outlined.DriveFileMove, "Changer l'emplacement", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+        }
         InfoLine("Taille", fmtBytes(t.size))
         InfoLine("Téléchargé", fmtBytes(t.downloaded))
         InfoLine("Envoyé", fmtBytes(t.uploaded))
@@ -295,6 +301,31 @@ private fun FilesTab(vm: AppViewModel, hash: String) {
         }
     }
 
+    var renaming by remember { mutableStateOf<Pair<TorrentFile, Boolean>?>(null) }
+    renaming?.let { (file, folder) ->
+        val dir = file.name.substringBeforeLast('/', "")
+        // For a folder: the one holding the file. Paths are relative to the torrent's folder.
+        val old = if (folder) dir else file.name
+        val parent = old.substringBeforeLast('/', "")
+        RenamePathDialog(
+            title = if (folder) "Renommer le dossier" else "Renommer le fichier",
+            current = old.substringAfterLast('/'),
+            onDismiss = { renaming = null },
+        ) { newName ->
+            renaming = null
+            val new = if (parent.isEmpty()) newName else "$parent/$newName"
+            scope.launch {
+                try {
+                    vm.call { if (folder) it.renameFolder(hash, old, new) else it.renameFile(hash, old, new) }
+                    vm.message(if (folder) "Dossier renommé" else "Fichier renommé")
+                } catch (e: Exception) {
+                    vm.message(e.message ?: "Renommage impossible")
+                }
+                version++
+            }
+        }
+    }
+
     fun setPriority(indexes: List<Int>, prio: Int) {
         files = files?.map { if (it.index in indexes) it.copy(priority = prio) else it }
         scope.launch {
@@ -325,13 +356,17 @@ private fun FilesTab(vm: AppViewModel, hash: String) {
                 }
                 HorizontalDivider()
             }
-            items(f, key = { it.index }) { file -> FileRow(file) { p -> setPriority(listOf(file.index), p) } }
+            items(f, key = { it.index }) { file ->
+                FileRow(file, onRename = { renaming = file to false }, onRenameFolder = { renaming = file to true }) { p ->
+                    setPriority(listOf(file.index), p)
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun FileRow(f: TorrentFile, onPriority: (Int) -> Unit) {
+private fun FileRow(f: TorrentFile, onRename: () -> Unit, onRenameFolder: () -> Unit, onPriority: (Int) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().clickable { menu = true }.padding(end = 16.dp, top = 4.dp, bottom = 4.dp),
@@ -351,6 +386,9 @@ private fun FileRow(f: TorrentFile, onPriority: (Int) -> Unit) {
         }
         Box {
             DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem({ Text("Renommer le fichier") }, { menu = false; onRename() })
+                if (f.name.contains('/')) DropdownMenuItem({ Text("Renommer le dossier « ${f.name.substringBeforeLast('/').substringAfterLast('/')} »") }, { menu = false; onRenameFolder() })
+                HorizontalDivider()
                 DropdownMenuItem({ Text("Ne pas télécharger") }, { menu = false; onPriority(0) })
                 priorities.forEach { (p, label) ->
                     DropdownMenuItem(

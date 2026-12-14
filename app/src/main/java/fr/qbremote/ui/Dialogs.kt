@@ -170,6 +170,34 @@ fun RenameDialog(t: Torrent, onDismiss: () -> Unit, onRename: (String) -> Unit) 
     )
 }
 
+@Composable
+fun RenamePathDialog(title: String, current: String, onDismiss: () -> Unit, onRename: (String) -> Unit) {
+    var name by remember { mutableStateOf(current) }
+    var err by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                OutlinedTextField(name, { name = it; err = null }, Modifier.fillMaxWidth(), label = { Text("Nouveau nom") }, singleLine = true)
+                err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val n = name.trim()
+                when {
+                    n.isEmpty() -> err = "Indique un nom"
+                    n.contains('/') || n.contains('\\') -> err = "Le nom ne peut pas contenir / ou \\"
+                    n == current -> onDismiss()
+                    else -> onRename(n)
+                }
+            }) { Text("Renommer") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+    )
+}
+
 private fun kib(bytes: Long) = if (bytes <= 0) "" else (bytes / 1024).toString()
 private fun parseKib(s: String): Long? = s.trim().ifEmpty { "0" }.toLongOrNull()?.takeIf { it >= 0 }?.times(1024)
 
