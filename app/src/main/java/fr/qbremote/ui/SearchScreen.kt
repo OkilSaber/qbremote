@@ -115,12 +115,8 @@ fun SearchScreen(vm: AppViewModel) {
     }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Rechercher des torrents") },
-                navigationIcon = { IconButton(onClick = { vm.screen = Screen.Torrents }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
-            )
-        },
+        containerColor = Tui.bg,
+        topBar = { TuiTopBar("recherche", onBack = { vm.screen = Screen.Torrents }) },
         snackbarHost = { SnackbarHost(vm.snackbar) },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {

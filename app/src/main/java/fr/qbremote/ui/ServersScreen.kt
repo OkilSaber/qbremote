@@ -72,16 +72,8 @@ fun ServersScreen(vm: AppViewModel) {
     val scope = rememberCoroutineScope()
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Serveurs") },
-                navigationIcon = {
-                    if (vm.activeServer != null) IconButton(onClick = { vm.screen = Screen.Torrents }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour")
-                    }
-                },
-            )
-        },
+        containerColor = Tui.bg,
+        topBar = { TuiTopBar("serveurs", onBack = if (vm.activeServer != null) ({ vm.screen = Screen.Torrents }) else null) },
         snackbarHost = { SnackbarHost(vm.snackbar) },
     ) { pad ->
         Column(
@@ -170,20 +162,20 @@ fun ServersScreen(vm: AppViewModel) {
             formError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
+                TuiButton(
+                    if (testing) "Test…" else "Tester",
                     onClick = {
-                        if (url.isBlank()) { formError = "Indique l'adresse du serveur"; return@OutlinedButton }
+                        if (url.isBlank()) { formError = "Indique l'adresse du serveur"; return@TuiButton }
                         testing = true
                         scope.launch {
                             test = try { true to vm.testServer(url, user, pass, trustAll, basicUser, basicPass) } catch (e: Exception) { false to (e.message ?: "Échec") }
                             testing = false
                         }
                     },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    if (testing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Tester")
-                }
-                Button(
+                    modifier = Modifier.weight(1f), enabled = !testing,
+                )
+                TuiButton(
+                    "Enregistrer", primary = true,
                     onClick = {
                         when {
                             name.isBlank() -> formError = "Donne un nom au serveur"
@@ -196,7 +188,7 @@ fun ServersScreen(vm: AppViewModel) {
                         }
                     },
                     modifier = Modifier.weight(1f),
-                ) { Text("Enregistrer") }
+                )
             }
             editing?.let { s ->
                 Row {

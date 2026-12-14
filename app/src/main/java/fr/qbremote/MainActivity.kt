@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -39,6 +40,8 @@ import fr.qbremote.ui.Screen
 import fr.qbremote.ui.SearchScreen
 import fr.qbremote.ui.ServersScreen
 import fr.qbremote.ui.TorrentListScreen
+import fr.qbremote.ui.Tui
+import fr.qbremote.ui.TuiTheme
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
@@ -47,13 +50,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         if (savedInstanceState == null) handleIntent(intent)
         SyncWorker.schedule(this)
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-        setContent { AppTheme { App(vm) } }
+        setContent { TuiTheme { Surface(color = Tui.bg) { App(vm) } } }
     }
 
     override fun onNewIntent(intent: Intent) {

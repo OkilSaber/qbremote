@@ -3,59 +3,30 @@ package fr.qbremote.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.DriveFileMove
-import androidx.compose.material.icons.outlined.SelectAll
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material3.Button
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -68,13 +39,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Icon
 import fr.qbremote.data.Torrent
 import kotlinx.coroutines.launch
 
-private val filters = listOf("Tous", "En cours", "Actifs", "Terminés", "En pause", "Erreurs")
+private val filters = listOf("Tous", "En cours", "Actifs", "Finis", "Pause", "Erreurs")
 
 private fun Torrent.matches(filter: Int) = when (filter) {
     1 -> isDownloading
@@ -86,14 +61,8 @@ private fun Torrent.matches(filter: Int) = when (filter) {
 }
 
 @Composable
-fun progressColor(t: Torrent): Color = when {
-    t.isError -> MaterialTheme.colorScheme.error
-    t.isComplete -> MaterialTheme.colorScheme.tertiary
-    t.isPaused -> MaterialTheme.colorScheme.outline
-    else -> MaterialTheme.colorScheme.primary
-}
+fun progressColor(t: Torrent): Color = tuiColor(t)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TorrentListScreen(vm: AppViewModel) {
     var filter by rememberSaveable { mutableIntStateOf(0) }
@@ -117,166 +86,129 @@ fun TorrentListScreen(vm: AppViewModel) {
     val selectedHashes = selected.map { it.hash }
 
     BackHandler(enabled = selecting) { vm.selection = emptySet() }
+    BackHandler(enabled = !selecting && searching) { searching = false; query = "" }
 
     Scaffold(
+        containerColor = Tui.bg,
         topBar = {
-            if (selecting) TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                navigationIcon = { IconButton(onClick = { vm.selection = emptySet() }) { Icon(Icons.Default.Close, "Annuler la sélection") } },
-                title = { Text("${vm.selection.size} sélectionné${if (vm.selection.size > 1) "s" else ""}") },
-                actions = {
-                    IconButton(onClick = { vm.selection = shown.map { it.hash }.toSet() }) { Icon(Icons.Outlined.SelectAll, "Tout sélectionner") }
-                    IconButton(onClick = { dialog = "move" }) { Icon(Icons.Outlined.DriveFileMove, "Changer l'emplacement") }
-                    IconButton(onClick = { dialog = "delete" }) { Icon(Icons.Outlined.Delete, "Supprimer") }
+            if (selecting) TuiTopBar(
+                "${vm.selection.size} sélectionné${if (vm.selection.size > 1) "s" else ""}",
+                onBack = { vm.selection = emptySet() }, backGlyph = "x",
+            ) {
+                TuiKey("*", "tout", { vm.selection = shown.map { it.hash }.toSet() })
+            } else TuiTopBar("qb-remote") {
+                TuiKey("⇄", null, { vm.screen = Screen.Servers }, contentDescription = "Serveurs")
+            }
+        },
+        bottomBar = {
+            KeyBar {
+                if (selecting) {
+                    TuiKey("▶", "reprendre", { vm.start(selectedHashes) })
+                    TuiKey("‖", "pause", { vm.stop(selectedHashes) }, color = Tui.amber)
+                    TuiKey("⇢", "déplacer", { dialog = "move" })
+                    TuiKey("×", "suppr", { dialog = "delete" }, color = Tui.red)
                     Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Plus d'actions") }
+                        TuiKey("⋯", "plus", { menu = true })
                         DropdownMenu(menu, { menu = false }) {
-                            DropdownMenuItem({ Text("Reprendre") }, { menu = false; vm.start(selectedHashes) })
-                            DropdownMenuItem({ Text("Mettre en pause") }, { menu = false; vm.stop(selectedHashes) })
                             DropdownMenuItem({ Text("Forcer le démarrage") }, { menu = false; vm.setForceStart(selectedHashes, true) })
-                            HorizontalDivider()
                             DropdownMenuItem({ Text("Catégorie") }, { menu = false; dialog = "category" })
                             DropdownMenuItem({ Text("Tags") }, { menu = false; dialog = "tags" })
                             DropdownMenuItem({ Text("Limites") }, { menu = false; dialog = "limits" })
                             HorizontalDivider()
                             DropdownMenuItem({ Text("Revérifier") }, { menu = false; vm.recheck(selectedHashes) })
                             DropdownMenuItem({ Text("Réannoncer") }, { menu = false; vm.reannounce(selectedHashes) })
-                            DropdownMenuItem({ Text("Monter en tête de file") }, { menu = false; vm.queue(selectedHashes, "topPrio") })
-                            DropdownMenuItem({ Text("Descendre en bas de file") }, { menu = false; vm.queue(selectedHashes, "bottomPrio") })
+                            DropdownMenuItem({ Text("Haut de la file") }, { menu = false; vm.queue(selectedHashes, "topPrio") })
+                            DropdownMenuItem({ Text("Bas de la file") }, { menu = false; vm.queue(selectedHashes, "bottomPrio") })
                         }
                     }
-                },
-            ) else TopAppBar(
-                title = {
-                    if (searching) TextField(
-                        value = query, onValueChange = { query = it },
-                        placeholder = { Text("Filtrer par nom") }, singleLine = true,
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
-                        ),
-                    ) else Column {
-                        Text("Torrents")
-                        vm.activeServer?.let {
-                            Text(it.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
-                        Icon(if (searching) Icons.Default.Close else Icons.Default.Search, if (searching) "Fermer le filtre" else "Filtrer par nom")
-                    }
-                    IconButton(onClick = { vm.toggleAltSpeed() }) {
-                        Icon(
-                            Icons.Outlined.Speed,
-                            if (vm.serverState?.altSpeed == true) "Désactiver la vitesse réduite" else "Activer la vitesse réduite",
-                            tint = if (vm.serverState?.altSpeed == true) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                } else {
+                    TuiKey("+", "ajouter", { vm.openAdd() }, color = Tui.teal)
+                    TuiKey("/", "filtrer", { searching = !searching; if (!searching) query = "" })
                     Box {
-                        IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, "Trier") }
+                        TuiKey("⇅", "trier", { sortMenu = true })
                         DropdownMenu(sortMenu, { sortMenu = false }) {
                             SortBy.entries.forEach { s ->
                                 DropdownMenuItem(
                                     text = { Text(s.label) },
                                     onClick = { vm.chooseSort(s) },
-                                    trailingIcon = {
-                                        if (vm.sort == s) Icon(if (vm.sortDescending) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward, if (vm.sortDescending) "Décroissant" else "Croissant")
-                                    },
+                                    trailingIcon = { if (vm.sort == s) Text(if (vm.sortDescending) "↓" else "↑", color = Tui.blue) },
                                 )
                             }
                         }
                     }
+                    TuiKey(
+                        "⚡", if (vm.serverState?.altSpeed == true) "réduite" else null, { dialog = "speed" },
+                        contentDescription = "Vitesse du serveur",
+                        color = if (vm.serverState?.altSpeed == true) Tui.amber else Tui.blue,
+                    )
                     Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Menu") }
+                        TuiKey("⋯", null, { menu = true }, contentDescription = "Menu")
                         DropdownMenu(menu, { menu = false }) {
                             DropdownMenuItem({ Text("Rechercher des torrents") }, { menu = false; vm.screen = Screen.Search })
                             DropdownMenuItem({ Text("Flux RSS") }, { menu = false; vm.screen = Screen.Rss })
                             HorizontalDivider()
                             DropdownMenuItem({ Text("Tout mettre en pause") }, { menu = false; vm.stopAll() })
                             DropdownMenuItem({ Text("Tout reprendre") }, { menu = false; vm.startAll() })
-                            DropdownMenuItem({ Text("Vitesse du serveur") }, { menu = false; dialog = "speed" })
                             HorizontalDivider()
                             DropdownMenuItem(
-                                text = { Text("Notifier les téléchargements terminés") },
+                                text = { Text("Notifier les fins de téléchargement") },
                                 onClick = { vm.toggleNotifyDone() },
-                                trailingIcon = { if (vm.notifyDone) Icon(Icons.Default.CheckCircle, "Activé", tint = MaterialTheme.colorScheme.primary) },
+                                trailingIcon = { Text(if (vm.notifyDone) "[x]" else "[ ]", color = Tui.blue) },
                             )
                             DropdownMenuItem({ Text("Serveurs") }, { menu = false; vm.screen = Screen.Servers })
                         }
                     }
-                },
-            )
-        },
-        floatingActionButton = {
-            if (!selecting) ExtendedFloatingActionButton(
-                onClick = { vm.openAdd() },
-                icon = { Icon(Icons.Default.Add, null) },
-                text = { Text("Ajouter") },
-            )
+                }
+            }
         },
         snackbarHost = { SnackbarHost(vm.snackbar) },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            vm.serverState?.let { st ->
-                Row(
-                    Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SpeedLabel(Icons.Default.ArrowDownward, fmtSpeed(st.dlSpeed) + if (st.dlLimit > 0) " (max ${fmtSpeed(st.dlLimit)})" else "")
-                    SpeedLabel(Icons.Default.ArrowUpward, fmtSpeed(st.upSpeed) + if (st.upLimit > 0) " (max ${fmtSpeed(st.upLimit)})" else "")
-                    Spacer(Modifier.weight(1f))
-                    if (st.freeSpace >= 0) Text(
-                        "${fmtBytes(st.freeSpace)} libres", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            Header(vm)
+            if (searching) OutlinedTextField(
+                query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                prefix = { Text("❯ ", color = Tui.teal) }, placeholder = { Text("filtrer par nom") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+            )
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp)) {
                 filters.forEachIndexed { i, label ->
                     val n = byGroup.count { it.matches(i) }
-                    if (i == 0 || n > 0 || filter == i) FilterChip(
-                        selected = filter == i, onClick = { filter = i },
-                        label = { Text("$label $n") },
+                    if (i == 0 || n > 0 || filter == i) Text(
+                        if (filter == i) "[$label $n]" else " $label $n ",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (filter == i) Tui.blue else Tui.dim,
+                        modifier = Modifier.clickable { filter = i }.padding(horizontal = 4.dp, vertical = 8.dp),
                     )
                 }
-            }
-            if (vm.categories.isNotEmpty() || vm.tags.isNotEmpty()) Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (vm.categories.isNotEmpty()) GroupChip(
-                    label = when (vm.categoryFilter) { null -> "Catégorie"; "" -> "Sans catégorie"; else -> vm.categoryFilter!! },
+                if (vm.categories.isNotEmpty()) GroupPicker(
+                    label = when (vm.categoryFilter) { null -> "catégorie"; "" -> "sans catégorie"; else -> vm.categoryFilter!! },
                     active = vm.categoryFilter != null,
                     options = listOf(null to "Toutes les catégories", "" to "Sans catégorie") + vm.categories.map { it.name to it.name },
                     onPick = { vm.categoryFilter = it },
                 )
-                if (vm.tags.isNotEmpty()) GroupChip(
-                    label = when (vm.tagFilter) { null -> "Tag"; "" -> "Sans tag"; else -> vm.tagFilter!! },
+                if (vm.tags.isNotEmpty()) GroupPicker(
+                    label = when (vm.tagFilter) { null -> "tag"; "" -> "sans tag"; else -> "#" + vm.tagFilter!! },
                     active = vm.tagFilter != null,
                     options = listOf(null to "Tous les tags", "" to "Sans tag") + vm.tags.map { it to it },
                     onPick = { vm.tagFilter = it },
                 )
             }
+            Text("─".repeat(200), style = MaterialTheme.typography.bodySmall, color = Tui.lineSoft, maxLines = 1, softWrap = false)
             val err = vm.error
-            if (err != null && all.isNotEmpty()) {
-                Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
-                    Text(err, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall)
-                }
-            }
+            if (err != null && all.isNotEmpty()) Text(
+                "× $err", Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                color = Tui.red, style = MaterialTheme.typography.bodySmall,
+            )
             when {
-                vm.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                err != null && all.isEmpty() -> CenterMessage(
-                    "Impossible de joindre le serveur", err, "Réessayer", icon = Icons.Outlined.CloudOff,
-                ) { scope.launch { vm.refresh() } }
+                vm.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("connexion…", color = Tui.dim, style = MaterialTheme.typography.bodyMedium)
+                }
+                err != null && all.isEmpty() -> CenterMessage("Impossible de joindre le serveur", err, "Réessayer") { scope.launch { vm.refresh() } }
                 all.isEmpty() -> CenterMessage(
                     "Aucun torrent sur ce serveur", "Ajoute un lien magnet ou un fichier .torrent pour commencer.", "Ajouter un torrent",
                 ) { vm.openAdd() }
-                shown.isEmpty() -> CenterMessage("Aucun torrent ne correspond", null, null, null)
-                else -> LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
+                shown.isEmpty() -> CenterMessage("Aucun torrent ne correspond", null, null)
+                else -> LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
                     items(shown, key = { it.hash }) { t ->
                         val isSel = t.hash in vm.selection
                         TorrentRow(
@@ -288,7 +220,6 @@ fun TorrentListScreen(vm: AppViewModel) {
                             onLongClick = { vm.selection = if (isSel) vm.selection - t.hash else vm.selection + t.hash },
                             onToggle = { vm.togglePause(t) },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     }
                 }
             }
@@ -310,70 +241,109 @@ fun TorrentListScreen(vm: AppViewModel) {
     }
 }
 
+/** Server status, total speeds with their recent history, free space. */
 @Composable
-private fun GroupChip(label: String, active: Boolean, options: List<Pair<String?, String>>, onPick: (String?) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        FilterChip(
-            selected = active, onClick = { open = true },
-            label = { Text(label) },
-            trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(18.dp)) },
-        )
-        DropdownMenu(open, { open = false }) {
-            options.forEach { (value, text) ->
-                DropdownMenuItem({ Text(text) }, { open = false; onPick(value) })
+private fun Header(vm: AppViewModel) {
+    val st = vm.serverState
+    val (dot, dotColor) = when {
+        vm.error != null -> "●" to Tui.red
+        st?.status == "firewalled" -> "●" to Tui.amber
+        st == null -> "○" to Tui.dim
+        else -> "●" to Tui.teal
+    }
+    TuiFrame(
+        title = "$dot ${vm.activeServer?.name ?: ""}" + if (st?.status == "firewalled") " · pare-feu" else "",
+        titleColor = dotColor,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+    ) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("↓ " + fmtSpeed(st?.dlSpeed ?: 0), style = MaterialTheme.typography.titleLarge, color = Tui.blue)
+                Text("  ↑ " + fmtSpeed(st?.upSpeed ?: 0), style = MaterialTheme.typography.bodyMedium, color = Tui.teal, modifier = Modifier.weight(1f))
+                if (st != null && st.freeSpace >= 0) Text("${fmtBytes(st.freeSpace)} libres", style = MaterialTheme.typography.bodySmall, color = Tui.dim)
             }
+            Sparkline(vm.dlHistory, Tui.blue, Modifier.fillMaxWidth())
+            if (st != null && (st.altSpeed || st.dlLimit > 0 || st.upLimit > 0)) Text(
+                (if (st.altSpeed) "⚡ vitesse réduite · " else "") +
+                    "max ↓ ${if (st.dlLimit > 0) fmtSpeed(st.dlLimit) else "∞"}  ↑ ${if (st.upLimit > 0) fmtSpeed(st.upLimit) else "∞"}",
+                style = MaterialTheme.typography.bodySmall, color = if (st.altSpeed) Tui.amber else Tui.dim,
+            )
         }
     }
 }
 
 @Composable
-private fun SpeedLabel(icon: ImageVector, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun GroupPicker(label: String, active: Boolean, options: List<Pair<String?, String>>, onPick: (String?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Text(
+            if (active) "[$label ▾]" else " $label ▾ ",
+            style = MaterialTheme.typography.bodyMedium, color = if (active) Tui.blue else Tui.dim,
+            modifier = Modifier.clickable { open = true }.padding(horizontal = 4.dp, vertical = 8.dp),
+        )
+        DropdownMenu(open, { open = false }) {
+            options.forEach { (value, text) -> DropdownMenuItem({ Text(text) }, { open = false; onPick(value) }) }
+        }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TorrentRow(t: Torrent, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, onToggle: () -> Unit) {
+    val (glyph, glyphColor) = stateGlyph(t)
+    val color = tuiColor(t)
     Row(
         Modifier.fillMaxWidth()
-            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .background(if (selected) Tui.sel else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(start = 8.dp, end = 0.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.Top,
     ) {
+        Text(
+            if (selected) "▣" else glyph, color = if (selected) Tui.blue else glyphColor,
+            style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 1.dp, end = 8.dp),
+        )
         Column(Modifier.weight(1f)) {
-            Text(t.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(6.dp))
-            LinearProgressIndicator(
-                progress = { t.progress.toFloat() }, modifier = Modifier.fillMaxWidth(),
-                color = progressColor(t), drawStopIndicator = {},
+            Text(
+                t.name, style = MaterialTheme.typography.bodyMedium,
+                color = if (t.isPaused && !t.isComplete) Tui.dim else Tui.text,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(4.dp))
-            Row {
-                val left = if (t.isComplete) "${stateLabel(t)} · ratio ${fmtRatio(t.ratio)}"
-                else "${stateLabel(t)} · ${fmtPercent(t.progress)} · ${fmtBytes(t.downloaded)} / ${fmtBytes(t.size)}"
-                Text(left, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val right = when {
-                    t.isPaused -> ""
-                    !t.isComplete && t.dlspeed > 0 -> "${fmtSpeed(t.dlspeed)} · ${fmtEta(t.eta)}"
-                    t.upspeed > 0 -> "↑ ${fmtSpeed(t.upspeed)}"
-                    else -> ""
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Finished torrents: a quieter bar, so the ones still moving stand out.
+                BlockBar(t.progress.toFloat(), if (t.isComplete && !t.isError) color.copy(alpha = 0.45f) else color, Modifier.weight(1f))
+                val tail = when {
+                    t.isError -> " erreur"
+                    t.isComplete -> " r ${fmtRatio(t.ratio)}"
+                    t.isPaused -> " ${fmtPercent(t.progress).replace(" ", "")} pause"
+                    else -> " ${fmtPercent(t.progress).replace(" ", "")} ${fmtEta(t.eta)}"
                 }
-                Text(right, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tail, style = MaterialTheme.typography.bodySmall, color = color, maxLines = 1)
             }
-            if (t.category.isNotEmpty() || t.tags.isNotEmpty()) Text(
-                (listOf(t.category).filter { it.isNotEmpty() } + t.tags.map { "#$it" }).joinToString("  "),
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp),
+            Text(
+                buildAnnotatedString {
+                    val parts = mutableListOf<String>()
+                    when {
+                        t.isError -> parts += stateLabel(t)
+                        !t.isPaused && t.dlspeed > 0 -> parts += "↓ ${fmtSpeed(t.dlspeed)}"
+                        !t.isPaused && t.upspeed > 0 -> parts += "↑ ${fmtSpeed(t.upspeed)}"
+                        else -> parts += stateLabel(t).lowercase()
+                    }
+                    parts += fmtBytes(t.size)
+                    withStyle(SpanStyle(color = Tui.dim)) { append(parts.joinToString(" · ")) }
+                    if (t.category.isNotEmpty()) withStyle(SpanStyle(color = Tui.amber)) { append("  ${t.category}") }
+                    t.tags.forEach { tag -> withStyle(SpanStyle(color = Tui.teal)) { append(" #$tag") } }
+                },
+                style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        IconButton(onClick = onToggle) {
-            if (t.isPaused) Icon(Icons.Default.PlayArrow, "Reprendre") else Icon(Icons.Default.Pause, "Mettre en pause")
-        }
+        Text(
+            if (t.isPaused) "▶" else "‖",
+            color = if (t.isPaused) Tui.teal else Tui.amber,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.clickable(onClickLabel = if (t.isPaused) "Reprendre" else "Mettre en pause", onClick = onToggle)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        )
     }
 }
 
@@ -381,12 +351,15 @@ private fun TorrentRow(t: Torrent, selected: Boolean, onClick: () -> Unit, onLon
 fun CenterMessage(title: String, body: String?, action: String?, icon: ImageVector? = null, onAction: (() -> Unit)? = null) {
     Column(
         Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (icon != null) Icon(icon, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-        if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
-        if (action != null && onAction != null) Button(onClick = onAction, modifier = Modifier.padding(top = 16.dp)) { Text(action) }
+        if (icon != null) Icon(icon, null, Modifier.size(32.dp), tint = Tui.dim)
+        Text("┌ $title", style = MaterialTheme.typography.titleSmall, color = Tui.text, textAlign = TextAlign.Center)
+        if (body != null) Text(body, style = MaterialTheme.typography.bodySmall, color = Tui.dim, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+        if (action != null && onAction != null) TuiButton(action, onAction, Modifier.padding(top = 16.dp), primary = true)
     }
 }
+
+@Composable
+fun Spinner() = CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Tui.blue)

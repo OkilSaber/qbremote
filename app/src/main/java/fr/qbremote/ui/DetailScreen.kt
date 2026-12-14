@@ -81,15 +81,11 @@ fun DetailScreen(vm: AppViewModel, hash: String, pickFiles: Boolean) {
     LaunchedEffect(hash) { delay(8000); waited = true }
 
     Scaffold(
+        containerColor = Tui.bg,
         topBar = {
-            TopAppBar(
-                title = { Text(t?.name ?: "Torrent", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = {
-                    IconButton(onClick = { vm.screen = Screen.Torrents }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") }
-                },
-                actions = {
+            TuiTopBar(t?.name ?: "torrent", onBack = { vm.screen = Screen.Torrents }) {
                     if (t != null) Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Plus d'actions") }
+                        TuiKey("⋯", null, { menu = true }, contentDescription = "Plus d'actions")
                         val h = listOf(t.hash)
                         DropdownMenu(menu, { menu = false }) {
                             DropdownMenuItem({ Text("Changer l'emplacement") }, { menu = false; dialog = "move" })
@@ -117,8 +113,15 @@ fun DetailScreen(vm: AppViewModel, hash: String, pickFiles: Boolean) {
                             })
                         }
                     }
-                },
-            )
+            }
+        },
+        bottomBar = {
+            if (t != null) KeyBar {
+                if (t.isPaused) TuiKey("▶", "reprendre", { vm.togglePause(t) }, color = Tui.teal)
+                else TuiKey("‖", "pause", { vm.togglePause(t) }, color = Tui.amber)
+                TuiKey("⇢", "déplacer", { dialog = "move" })
+                TuiKey("×", "suppr", { dialog = "delete" }, color = Tui.red)
+            }
         },
         snackbarHost = { SnackbarHost(vm.snackbar) },
     ) { pad ->
@@ -130,38 +133,30 @@ fun DetailScreen(vm: AppViewModel, hash: String, pickFiles: Boolean) {
             return@Scaffold
         }
         Column(Modifier.padding(pad).fillMaxSize()) {
-            Column(Modifier.padding(horizontal = 16.dp)) {
-                LinearProgressIndicator(
-                    progress = { t.progress.toFloat() }, modifier = Modifier.fillMaxWidth().height(6.dp),
-                    color = progressColor(t), drawStopIndicator = {},
-                )
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                val (glyph, glyphColor) = stateGlyph(t)
                 Text(
-                    "${stateLabel(t)} · ${fmtPercent(t.progress)}" + if (t.forceStart) " · forcé" else "",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                    "$glyph ${stateLabel(t).lowercase()} · ${fmtPercent(t.progress)}" + if (t.forceStart) " · forcé" else "",
+                    style = MaterialTheme.typography.bodyMedium, color = glyphColor,
                 )
+                BlockBar(t.progress.toFloat(), tuiColor(t), Modifier.fillMaxWidth().padding(bottom = 4.dp), MaterialTheme.typography.bodyMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Stat("Réception", fmtSpeed(t.dlspeed), Modifier.weight(1f))
                     Stat("Envoi", fmtSpeed(t.upspeed), Modifier.weight(1f))
                 }
-                Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Stat("Sources / pairs", "${t.numSeeds} / ${t.numLeechs}", Modifier.weight(1f))
                     Stat("Ratio", fmtRatio(t.ratio), Modifier.weight(1f))
                 }
             }
-            if (pickFiles && t.isPaused && !t.isComplete) {
-                Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                    Text(
-                        "Décoche les fichiers à ignorer, puis appuie sur Reprendre pour lancer le téléchargement.",
-                        Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                        color = MaterialTheme.colorScheme.onSecondaryContainer, style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
+            if (pickFiles && t.isPaused && !t.isComplete) TuiFrame("à faire", Modifier.padding(horizontal = 12.dp), color = Tui.amber, titleColor = Tui.amber) {
+                Text(
+                    "Décoche les fichiers à ignorer, puis [▶] reprendre pour lancer le téléchargement.",
+                    Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall,
+                )
             }
-            PrimaryScrollableTabRow(selectedTabIndex = tab, modifier = Modifier.padding(top = 8.dp), edgePadding = 8.dp) {
-                tabs.forEachIndexed { i, label -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(label) }) }
-            }
+            TuiTabs(tabs, tab, { tab = it }, Modifier.padding(top = 4.dp))
+            Text("─".repeat(200), style = MaterialTheme.typography.bodySmall, color = Tui.lineSoft, maxLines = 1, softWrap = false)
             Column(Modifier.weight(1f)) {
                 when (tab) {
                     0 -> InfoTab(t, onMove = { dialog = "move" })
@@ -199,19 +194,6 @@ fun DetailScreen(vm: AppViewModel, hash: String, pickFiles: Boolean) {
                     }
                 }
             }
-            Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { vm.togglePause(t) }, modifier = Modifier.weight(1f)) {
-                    Icon(if (t.isPaused) Icons.Default.PlayArrow else Icons.Default.Pause, null, Modifier.size(18.dp))
-                    Text(if (t.isPaused) "Reprendre" else "Pause", Modifier.padding(start = 6.dp))
-                }
-                OutlinedButton(onClick = { dialog = "move" }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Outlined.DriveFileMove, null, Modifier.size(18.dp))
-                    Text("Emplacement", Modifier.padding(start = 6.dp), maxLines = 1)
-                }
-                IconButton(onClick = { dialog = "delete" }) {
-                    Icon(Icons.Outlined.Delete, "Supprimer", tint = MaterialTheme.colorScheme.error)
-                }
-            }
         }
 
         val h = listOf(t.hash)
@@ -232,16 +214,15 @@ fun DetailScreen(vm: AppViewModel, hash: String, pickFiles: Boolean) {
 private fun CheckItem(label: String, checked: Boolean, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(label) }, onClick = onClick,
-        trailingIcon = { if (checked) Icon(Icons.Default.Check, "Activé") },
+        trailingIcon = { Text(if (checked) "[x]" else "[ ]", color = Tui.blue) },
     )
 }
 
 @Composable
 private fun Stat(label: String, value: String, modifier: Modifier) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.small, modifier = modifier) {
-        Column(Modifier.padding(10.dp)) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.titleMedium)
+    TuiFrame(label.lowercase(), modifier) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 2.dp)) {
+            Text(value, style = MaterialTheme.typography.titleMedium, color = Tui.text)
         }
     }
 }

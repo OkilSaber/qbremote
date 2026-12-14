@@ -137,14 +137,8 @@ fun AddTorrentScreen(vm: AppViewModel) {
     }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Ajouter des torrents") },
-                navigationIcon = {
-                    IconButton(onClick = { vm.screen = Screen.Torrents }) { Icon(Icons.Default.Close, "Fermer") }
-                },
-            )
-        },
+        containerColor = Tui.bg,
+        topBar = { TuiTopBar("ajouter", onBack = { vm.screen = Screen.Torrents }, backGlyph = "x") },
         snackbarHost = { SnackbarHost(vm.snackbar) },
     ) { pad ->
         Column(
@@ -152,8 +146,8 @@ fun AddTorrentScreen(vm: AppViewModel) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(mode == 0, { mode = 0; error = null }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("Liens") }
-                SegmentedButton(mode == 1, { mode = 1; error = null }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("Fichiers .torrent") }
+                SegmentedButton(mode == 0, { mode = 0; error = null }, SegmentedButtonDefaults.itemShape(0, 2, androidx.compose.foundation.shape.RoundedCornerShape(0.dp))) { Text("Liens") }
+                SegmentedButton(mode == 1, { mode = 1; error = null }, SegmentedButtonDefaults.itemShape(1, 2, androidx.compose.foundation.shape.RoundedCornerShape(0.dp))) { Text("Fichiers .torrent") }
             }
 
             if (mode == 0) {
@@ -184,10 +178,10 @@ fun AddTorrentScreen(vm: AppViewModel) {
                             IconButton(onClick = { fileUris = fileUris - u }) { Icon(Icons.Default.Close, "Retirer ce fichier") }
                         }
                     }
-                    OutlinedButton(onClick = { picker.launch("*/*") }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Outlined.NoteAdd, null, Modifier.size(18.dp))
-                        Text(if (fileUris.isEmpty()) "Choisir des fichiers" else "Ajouter d'autres fichiers", Modifier.padding(start = 8.dp))
-                    }
+                    TuiButton(
+                        if (fileUris.isEmpty()) "Choisir des fichiers" else "Ajouter d'autres fichiers",
+                        { picker.launch("*/*") }, Modifier.fillMaxWidth(),
+                    )
                 }
             }
 
@@ -256,13 +250,11 @@ fun AddTorrentScreen(vm: AppViewModel) {
 
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
 
-            Button(onClick = ::submit, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else {
-                    val n = if (mode == 0) linkCount else fileUris.size
-                    Text(if (n > 1) "Ajouter $n torrents" else "Ajouter le torrent")
-                }
-            }
+            val n = if (mode == 0) linkCount else fileUris.size
+            TuiButton(
+                if (busy) "Ajout…" else if (n > 1) "Ajouter $n torrents" else "Ajouter le torrent",
+                ::submit, Modifier.fillMaxWidth(), primary = true, enabled = !busy, color = Tui.teal,
+            )
         }
     }
 }

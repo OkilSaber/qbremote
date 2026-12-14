@@ -60,6 +60,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var serverState by mutableStateOf<ServerState?>(null)
         private set
+    /** Last minutes of total speeds, for the sparkline. */
+    var dlHistory by mutableStateOf<List<Long>>(emptyList())
+        private set
+    var upHistory by mutableStateOf<List<Long>>(emptyList())
+        private set
     var error by mutableStateOf<String?>(null)
         private set
     var loading by mutableStateOf(true)
@@ -132,6 +137,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         client = QbClient(s)
         torrents = emptyList()
         serverState = null
+        dlHistory = emptyList()
+        upHistory = emptyList()
         error = null
         loading = true
         categories = emptyList()
@@ -197,6 +204,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (client !== c) return
             torrents = d.torrents
             serverState = d.state
+            dlHistory = (dlHistory + d.state.dlSpeed).takeLast(90)
+            upHistory = (upHistory + d.state.upSpeed).takeLast(90)
             categories = d.categories
             tags = d.tags
             error = null

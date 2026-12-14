@@ -22,7 +22,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
+import androidx.compose.foundation.border
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -129,16 +129,16 @@ fun PathField(
 
         val showDirs = dirs.isNotEmpty() || dirsLoading
         if (showDirs || recent.isNotEmpty() || typed.isNotEmpty()) {
-            OutlinedCard(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            Column(Modifier.fillMaxWidth().padding(top = 6.dp).border(1.dp, Tui.line)) {
                 if (showDirs) {
-                    SectionLabel("Sur le serveur", loading = dirsLoading)
+                    SectionLabel("serveur", loading = dirsLoading)
                     dirs.forEach { d ->
                         SuggestionRow(Icons.Outlined.Folder, lastSegment(d), d, onClick = { onValueChange(withSeparator(d)) })
                     }
                 }
                 if (recent.isNotEmpty()) {
                     if (showDirs) HorizontalDivider()
-                    SectionLabel("Récents")
+                    SectionLabel("récents")
                     recent.forEach { e ->
                         HistoryRow(e, onClick = { onValueChange(e.path) }, onTogglePin = { onTogglePin(e.path) }, onRemove = { onRemove(e.path) })
                     }
@@ -168,7 +168,7 @@ private fun SectionLabel(text: String, loading: Boolean = false) {
         Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("── $text", style = MaterialTheme.typography.labelMedium, color = Tui.dim)
         if (loading) {
             Spacer(Modifier.width(8.dp))
             CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp)
@@ -183,7 +183,7 @@ private fun SuggestionRow(icon: ImageVector, title: String, subtitle: String?, o
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("▸", color = Tui.blue, style = MaterialTheme.typography.bodyMedium)
         Column(Modifier.weight(1f)) {
             Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrEmpty()) Text(
@@ -200,7 +200,7 @@ private fun HistoryRow(e: PathEntry, onClick: () -> Unit, onTogglePin: () -> Uni
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Outlined.History, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(if (e.pinned) "★" else "·", color = if (e.pinned) Tui.amber else Tui.dim, style = MaterialTheme.typography.bodyMedium)
         // Folder name first, then the whole path cut at the start, so the end always shows.
         Column(Modifier.weight(1f).padding(start = 12.dp, top = 6.dp, bottom = 6.dp)) {
             Text(lastSegment(e.path).ifEmpty { e.path }, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -102,31 +102,18 @@ fun RssScreen(vm: AppViewModel) {
     }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Flux RSS") },
-                navigationIcon = { IconButton(onClick = { vm.screen = Screen.Torrents }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
-                actions = {
-                    if (tab == 0) IconButton(onClick = { run("Actualisation demandée") { c -> feeds.orEmpty().forEach { c.rssRefresh(it.path) } } }) {
-                        Icon(Icons.Default.Refresh, "Actualiser les flux")
-                    }
-                },
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { if (tab == 0) dialog = "feed" else { editing = null; dialog = "rule" } },
-                icon = { Icon(Icons.Default.Add, null) },
-                text = { Text(if (tab == 0) "Ajouter un flux" else "Ajouter une règle") },
-            )
+        containerColor = Tui.bg,
+        topBar = { TuiTopBar("rss", onBack = { vm.screen = Screen.Torrents }) },
+        bottomBar = {
+            KeyBar {
+                TuiKey("+", if (tab == 0) "flux" else "règle", { if (tab == 0) dialog = "feed" else { editing = null; dialog = "rule" } }, color = Tui.teal)
+                if (tab == 0) TuiKey("↻", "actualiser", { run("Actualisation demandée") { c -> feeds.orEmpty().forEach { c.rssRefresh(it.path) } } })
+            }
         },
         snackbarHost = { SnackbarHost(vm.snackbar) },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            PrimaryTabRow(selectedTabIndex = tab) {
-                Tab(tab == 0, { tab = 0 }, text = { Text("Flux") })
-                Tab(tab == 1, { tab = 1 }, text = { Text("Téléchargement auto") })
-            }
+            TuiTabs(listOf("Flux", "Téléchargement auto"), tab, { tab = it })
             val f = feeds
             val r = rules
             when {
