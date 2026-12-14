@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 520" width="440" height="520" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">
+<rect width="440" height="520" rx="18" fill="#1B1B19"/>
+<text x="22" y="36" fill="#EDEBE3" font-size="15" text-anchor="start" font-weight="400">┌ qb-remote</text>
+<text x="418" y="36" fill="#85B7EB" font-size="13" text-anchor="end" font-weight="400">[⇄]</text>
+<line x1="0" y1="52" x2="440" y2="52" stroke="#3E3E3A"/>
+<rect x="16.5" y="70.5" width="407" height="84" fill="none" stroke="#5F5E5A"/>
+<rect x="28" y="62" width="118" height="16" fill="#1B1B19"/>
+<text x="32" y="75" fill="#5DCAA5" font-size="12" text-anchor="start" font-weight="400">● NAS maison</text>
+<text x="30" y="106" fill="#85B7EB" font-size="19" text-anchor="start" font-weight="400">↓ 12,4 Mo/s</text>
+<text x="178" y="106" fill="#5DCAA5" font-size="13" text-anchor="start" font-weight="400">↑ 840 ko/s</text>
+<text x="410" y="106" fill="#A3A198" font-size="12" text-anchor="end" font-weight="400">1,2 To libres</text>
+<rect x="30" y="136.2" width="6" height="7.8" fill="#85B7EB"/>
+<rect x="38.6" y="133.8" width="6" height="10.2" fill="#85B7EB"/>
+<rect x="47.2" y="133.8" width="6" height="10.2" fill="#85B7EB"/>
+<rect x="55.800000000000004" y="131.4" width="6" height="12.6" fill="#85B7EB"/>
+<rect x="64.4" y="129.0" width="6" height="15.0" fill="#85B7EB"/>
+<rect x="73.0" y="131.4" width="6" height="12.6" fill="#85B7EB"/>
+<rect x="81.6" y="126.6" width="6" height="17.4" fill="#85B7EB"/>
+<rect x="90.19999999999999" y="124.2" width="6" height="19.8" fill="#85B7EB"/>
+<rect x="98.79999999999998" y="126.6" width="6" height="17.4" fill="#85B7EB"/>
+<rect x="107.39999999999998" y="121.8" width="6" height="22.2" fill="#85B7EB"/>
+<rect x="115.99999999999997" y="124.2" width="6" height="19.8" fill="#85B7EB"/>
+<rect x="124.59999999999997" y="119.4" width="6" height="24.6" fill="#85B7EB"/>
+<rect x="133.19999999999996" y="121.8" width="6" height="22.2" fill="#85B7EB"/>
+<rect x="141.79999999999995" y="119.4" width="6" height="24.6" fill="#85B7EB"/>
+<rect x="150.39999999999995" y="124.2" width="6" height="19.8" fill="#85B7EB"/>
+<rect x="158.99999999999994" y="121.8" width="6" height="22.2" fill="#85B7EB"/>
+<rect x="167.59999999999994" y="124.2" width="6" height="19.8" fill="#85B7EB"/>
+<rect x="176.19999999999993" y="121.8" width="6" height="22.2" fill="#85B7EB"/>
+<rect x="184.79999999999993" y="119.4" width="6" height="24.6" fill="#85B7EB"/>
+<rect x="193.39999999999992" y="121.8" width="6" height="22.2" fill="#85B7EB"/>
+<rect x="201.99999999999991" y="119.4" width="6" height="24.6" fill="#85B7EB"/>
+<rect x="210.5999999999999" y="121.8" width="6" height="22.2" fill="#85B7EB"/>
+<rect x="219.1999999999999" y="124.2" width="6" height="19.8" fill="#85B7EB"/>
+<rect x="227.7999999999999" y="121.8" width="6" height="22.2" fill="#85B7EB"/>
+<rect x="236.3999999999999" y="119.4" width="6" height="24.6" fill="#85B7EB"/>
+<rect x="244.9999999999999" y="121.8" width="6" height="22.2" fill="#85B7EB"/>
+<rect x="253.59999999999988" y="124.2" width="6" height="19.8" fill="#85B7EB"/>
+<rect x="262.1999999999999" y="126.6" width="6" height="17.4" fill="#85B7EB"/>
+<rect x="270.7999999999999" y="124.2" width="6" height="19.8" fill="#85B7EB"/>
+<rect x="279.3999999999999" y="121.8" width="6" height="22.2" fill="#85B7EB"/>
+<rect x="287.99999999999994" y="119.4" width="6" height="24.6" fill="#85B7EB"/>
+<rect x="296.59999999999997" y="121.8" width="6" height="22.2" fill="#85B7EB"/>
+<rect x="305.2" y="124.2" width="6" height="19.8" fill="#85B7EB"/>
+<rect x="313.8" y="121.8" width="6" height="22.2" fill="#85B7EB"/>
+<rect x="322.40000000000003" y="119.4" width="6" height="24.6" fill="#85B7EB"/>
+<rect x="331.00000000000006" y="121.8" width="6" height="22.2" fill="#85B7EB"/>
+<rect x="339.6000000000001" y="124.2" width="6" height="19.8" fill="#85B7EB"/>
+<rect x="348.2000000000001" y="126.6" width="6" height="17.4" fill="#85B7EB"/>
+<rect x="356.8000000000001" y="124.2" width="6" height="19.8" fill="#85B7EB"/>
+<rect x="365.40000000000015" y="121.8" width="6" height="22.2" fill="#85B7EB"/>
+<rect x="374.00000000000017" y="119.4" width="6" height="24.6" fill="#85B7EB"/>
+<rect x="382.6000000000002" y="119.4" width="6" height="24.6" fill="#85B7EB"/>
+<rect x="391.2000000000002" y="121.8" width="6" height="22.2" fill="#85B7EB"/>
+<rect x="399.80000000000024" y="119.4" width="6" height="24.6" fill="#85B7EB"/>
+<text x="22" y="184" fill="#85B7EB" font-size="13" text-anchor="start" font-weight="400">[Tous 14]</text>
+<text x="118" y="184" fill="#A3A198" font-size="13" text-anchor="start" font-weight="400">En cours 3</text>
+<text x="222" y="184" fill="#A3A198" font-size="13" text-anchor="start" font-weight="400">Actifs 2</text>
+<text x="312" y="184" fill="#A3A198" font-size="13" text-anchor="start" font-weight="400">Finis 9</text>
+<line x1="0" y1="198" x2="440" y2="198" stroke="#3E3E3A"/>
+<text x="20" y="226" fill="#85B7EB" font-size="15" text-anchor="start" font-weight="400">◔</text>
+<text x="42" y="226" fill="#EDEBE3" font-size="13" text-anchor="start" font-weight="400">debian-13.2-amd64.iso</text>
+<rect x="42" y="234" width="290" height="12" fill="#3E3E3A"/>
+<rect x="42" y="234" width="185.6" height="12" fill="#85B7EB"/>
+<text x="342" y="245" fill="#85B7EB" font-size="12" text-anchor="start" font-weight="400">64% 30s</text>
+<text x="42" y="264" font-size="12"><tspan fill="#A3A198">↓&#160;8,1&#160;Mo/s&#160;·&#160;650&#160;Mo</tspan><tspan fill="#EF9F27">&#160;&#160;iso</tspan></text>
+<text x="418" y="230" fill="#EF9F27" font-size="15" text-anchor="end" font-weight="400">‖</text>
+<text x="20" y="290" fill="#A3A198" font-size="15" text-anchor="start" font-weight="400">◌</text>
+<text x="42" y="290" fill="#EDEBE3" font-size="13" text-anchor="start" font-weight="400">Big Buck Bunny 4K</text>
+<rect x="42" y="298" width="290" height="12" fill="#3E3E3A"/>
+<rect x="42" y="298" width="63.8" height="12" fill="#85B7EB"/>
+<text x="342" y="309" fill="#85B7EB" font-size="12" text-anchor="start" font-weight="400">22% 26min</text>
+<text x="42" y="328" font-size="12"><tspan fill="#A3A198">↓&#160;4,3&#160;Mo/s&#160;·&#160;8,6&#160;Go</tspan><tspan fill="#EF9F27">&#160;&#160;films</tspan></text>
+<text x="418" y="294" fill="#EF9F27" font-size="15" text-anchor="end" font-weight="400">‖</text>
+<text x="20" y="354" fill="#EF9F27" font-size="15" text-anchor="start" font-weight="400">‖</text>
+<text x="42" y="354" fill="#A3A198" font-size="13" text-anchor="start" font-weight="400">ubuntu-26.04-desktop</text>
+<rect x="42" y="362" width="290" height="12" fill="#3E3E3A"/>
+<rect x="42" y="362" width="136.3" height="12" fill="#A3A198"/>
+<text x="342" y="373" fill="#A3A198" font-size="12" text-anchor="start" font-weight="400">47% pause</text>
+<text x="42" y="392" font-size="12"><tspan fill="#A3A198">en&#160;pause&#160;·&#160;6,1&#160;Go</tspan></text>
+<text x="418" y="358" fill="#5DCAA5" font-size="15" text-anchor="end" font-weight="400">▶</text>
+<text x="20" y="418" fill="#5DCAA5" font-size="15" text-anchor="start" font-weight="400">✓</text>
+<text x="42" y="418" fill="#EDEBE3" font-size="13" text-anchor="start" font-weight="400">archlinux-2026.12.01</text>
+<rect x="42" y="426" width="290" height="12" fill="#3E3E3A"/>
+<rect x="42" y="426" width="290.0" height="12" fill="#5DCAA5" fill-opacity="0.5"/>
+<text x="342" y="437" fill="#5DCAA5" font-size="12" text-anchor="start" font-weight="400">r 2,40</text>
+<text x="42" y="456" font-size="12"><tspan fill="#A3A198">↑&#160;840&#160;ko/s&#160;·&#160;1,2&#160;Go</tspan><tspan fill="#5DCAA5">&#160;&#160;#linux</tspan></text>
+<text x="418" y="422" fill="#5DCAA5" font-size="15" text-anchor="end" font-weight="400">▶</text>
+<line x1="0" y1="470" x2="440" y2="470" stroke="#3E3E3A"/>
+<text x="22" y="500" font-size="13"><tspan fill="#5DCAA5">[+]</tspan><tspan fill="#EDEBE3">&#160;ajouter</tspan>&#160;&#160;<tspan fill="#85B7EB">[/]</tspan><tspan fill="#EDEBE3">&#160;filtrer</tspan>&#160;&#160;<tspan fill="#85B7EB">[⇅]</tspan><tspan fill="#EDEBE3">&#160;trier</tspan>&#160;&#160;<tspan fill="#85B7EB">[⚡&#xFE0E;]</tspan><tspan fill="#EDEBE3"></tspan>&#160;&#160;<tspan fill="#85B7EB">[⋯]</tspan><tspan fill="#EDEBE3"></tspan></text>
+</svg>

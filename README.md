@@ -15,27 +15,9 @@
 
 </div>
 
-```
-┌ qb-remote ─────────────────────────────── [⇄] ┐
-│ ┌ ● NAS maison ─────────────────────────────┐ │
-│ │ ↓ 12,4 Mo/s   ↑ 840 ko/s      1,2 To libres │ │
-│ │ ▁▂▂▃▄▃▅▆▅▇▆█▇█▆▇▆▇█▇█▇▆▇█▇▆▅▆▇█▇▆▇█▇▆▅▆▇ │ │
-│ └───────────────────────────────────────────┘ │
-│ [Tous 14]  En cours 3   Actifs 2   Finis 9      │
-│───────────────────────────────────────────────│
-│ ◔ debian-13.2-amd64.iso                     ‖ │
-│   ████████████████▌░░░░░░░░░░  64% 30s        │
-│   ↓ 8,1 Mo/s · 650 Mo  iso                    │
-│ ◌ Big Buck Bunny 4K                         ‖ │
-│   ██████▌░░░░░░░░░░░░░░░░░░░░  22% 26min      │
-│ ‖ ubuntu-26.04-desktop                      ▶ │
-│   ████████████▌░░░░░░░░░░░░░░  47% pause      │
-│ ✓ archlinux-2026.12.01                      ▶ │
-│   ███████████████████████████  r 2,40  #linux │
-│───────────────────────────────────────────────│
-│ [+] ajouter  [/] filtrer  [⇅] trier  [⚡] [⋯]  │
-└───────────────────────────────────────────────┘
-```
+<p align="center">
+  <img src="docs/preview.svg" width="440" alt="Écran principal de QB Remote : vitesses du serveur, courbe de vitesse, filtres et liste des torrents avec leurs barres de progression" />
+</p>
 
 QB Remote est un client Android natif pour [qBittorrent](https://www.qbittorrent.org/). Il parle directement à l'interface web du serveur (API WebUI v2), sans service intermédiaire ni compte à créer.
 
